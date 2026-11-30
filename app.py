@@ -12,7 +12,7 @@ st.caption("Entrepreneurship · Ask me about the syllabus or group project")
 folder = Path(__file__).parent
 avatar = folder / "avatar.png"
 if avatar.is_file():
-    st.image(str(avatar), width=180)
+    st.image(str(avatar), width=400)
 
 st.info(
     "AI-generated voice. While Listening is on, the microphone sends audio "
