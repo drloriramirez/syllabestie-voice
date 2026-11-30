@@ -75,7 +75,7 @@ if st.button("Turn On Syllabestie", type="primary"):
                                 "interrupt_response": False,
                             }
                         },
-                        "output": {"voice": "marin"},
+                        "output": {"voice": "coral"},
                     },
                 },
             },
