@@ -5,9 +5,9 @@ import requests
 import streamlit as st
 from pypdf import PdfReader
 
-st.set_page_config(page_title="Syllabestie", page_icon="🎙️")
+st.set_page_config(page_title="Hi, I'm Syllabestie!", page_icon="🎙️")
 st.title("Syllabestie")
-st.caption("Entrepreneurship · Ask me about the syllabus or group project")
+st.caption("Let's chat! Ask me about our syllabus.")
 
 folder = Path(__file__).parent
 avatar = folder / "avatar.png"
@@ -16,7 +16,7 @@ if avatar.is_file():
 
 st.info(
     "AI-generated voice. While Listening is on, the microphone sends audio "
-    "to the voice service. Keep questions about the course."
+    "to the voice service."
 )
 
 syllabus = folder / "ENTR 3325-002 Spring 2027.pdf"
@@ -48,7 +48,7 @@ Refer requests about personal grades, exceptions, and accommodations
 to the professor. Avoid guessing.
 """
 
-if st.button("Prepare Syllabestie", type="primary"):
+if st.button("Turn On Syllabestie", type="primary"):
     try:
         api_key = st.secrets["OPENAI_API_KEY"]
     except KeyError:
