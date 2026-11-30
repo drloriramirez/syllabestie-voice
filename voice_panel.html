@@ -1,0 +1,105 @@
+<div id="voice-desk" data-token="__SESSION_TOKEN__">
+  <button type="button" id="voice-start">Start listening</button>
+  <button type="button" id="voice-stop" disabled>Stop listening</button>
+  <h2 id="voice-status" role="status">Ready</h2>
+  <audio id="voice-speaker" autoplay playsinline></audio>
+</div>
+
+<script>
+(() => {
+  const desk = document.getElementById("voice-desk");
+  const start = document.getElementById("voice-start");
+  const stop = document.getElementById("voice-stop");
+  const status = document.getElementById("voice-status");
+  const speaker = document.getElementById("voice-speaker");
+  const request = new AbortController();
+  let mic, peer, setupTimer, sessionTimer;
+  let closed = false;
+
+  function closeSession(message) {
+    if (closed) return;
+    closed = true;
+    request.abort();
+    clearTimeout(setupTimer);
+    clearTimeout(sessionTimer);
+    if (mic) mic.getTracks().forEach(track => track.stop());
+    if (peer) peer.close();
+    speaker.pause();
+    speaker.srcObject = null;
+    desk.removeAttribute("data-token");
+    start.disabled = true;
+    stop.disabled = true;
+    status.textContent = message;
+  }
+
+  stop.onclick = () => closeSession("Microphone off. Prepare a new session to restart.");
+  window.addEventListener("pagehide", () => closeSession("Microphone off."), { once: true });
+
+  start.onclick = async () => {
+    start.disabled = true;
+    stop.disabled = false;
+    status.textContent = "Connecting…";
+    setupTimer = setTimeout(() => closeSession("Connection timed out. Prepare again."), 60000);
+
+    try {
+      mic = await navigator.mediaDevices.getUserMedia({
+        audio: { echoCancellation: true, noiseSuppression: true }
+      });
+      if (closed) {
+        mic.getTracks().forEach(track => track.stop());
+        return;
+      }
+
+      peer = new RTCPeerConnection();
+      mic.getTracks().forEach(track => peer.addTrack(track, mic));
+
+      peer.ontrack = event => {
+        speaker.srcObject = event.streams[0] || new MediaStream([event.track]);
+        speaker.play().catch(() => {
+          closeSession("Audio could not start. Open directly in Safari and prepare again.");
+        });
+      };
+
+      peer.onconnectionstatechange = () => {
+        if (peer.connectionState === "failed") {
+          closeSession("Connection lost. Prepare again.");
+        }
+      };
+
+      const events = peer.createDataChannel("oai-events");
+      events.onopen = () => {
+        clearTimeout(setupTimer);
+        status.textContent = "Listening. Ask your question aloud.";
+        sessionTimer = setTimeout(() => {
+          closeSession("Demo ended. Microphone off.");
+        }, 5 * 60 * 1000);
+      };
+
+      events.onmessage = event => {
+        const message = JSON.parse(event.data);
+        if (message.type === "error") {
+          closeSession("Voice service error. Prepare again.");
+        }
+      };
+
+      const offer = await peer.createOffer();
+      await peer.setLocalDescription(offer);
+
+      const answer = await fetch("https://api.openai.com/v1/realtime/calls", {
+        method: "POST",
+        headers: {
+          Authorization: "Bearer " + desk.dataset.token,
+          "Content-Type": "application/sdp"
+        },
+        body: peer.localDescription.sdp,
+        signal: request.signal
+      });
+      desk.removeAttribute("data-token");
+      if (!answer.ok) throw new Error("Voice connection returned HTTP " + answer.status);
+      await peer.setRemoteDescription({ type: "answer", sdp: await answer.text() });
+    } catch (error) {
+      closeSession("Couldn't start voice. " + error.message);
+    }
+  };
+})();
+</script>
